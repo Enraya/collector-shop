@@ -57,6 +57,25 @@ mêmes scénarios sur de vrais brokers :
 | Client Node.js                    | `amqplib`, mature                                         | Client officiel sans binaire pour Node 26 ; `@platformatic/kafka` en JavaScript pur utilisé |
 | Piège rencontré                   | Aucun                                                     | Création simultanée d'un topic par plusieurs services au démarrage                          |
 
+## Matrice de choix pondérée
+
+Notes de 1 (faible) à 5 (fort). Score = somme des (poids × note) / 5.
+
+| Critère                   | Poids V1 | Poids V2 | RabbitMQ | Kafka  | Justification                                                    |
+| ------------------------- | -------- | -------- | -------- | ------ | ---------------------------------------------------------------- |
+| Fiabilité de livraison    | 25       | 20       | 5        | 3      | Acquittement et file des rejets natifs ; à construire avec Kafka |
+| Simplicité d’exploitation | 20       | 10       | 5        | 2      | Un nœud contre trois nœuds minimum                               |
+| Coût d’infrastructure     | 15       | 10       | 5        | 2      | Même raison                                                      |
+| Débit, montée en charge   | 15       | 25       | 3        | 5      | Kafka conçu pour les très gros volumes                           |
+| Relecture de l’historique | 15       | 25       | 1        | 5      | Démontrée par le test de contrat                                 |
+| Maturité du client Node   | 10       | 10       | 5        | 3      | Client officiel Kafka sans binaire pour Node 26                  |
+| **Score V1 sur 100**      |          |          | **82**   | **65** |                                                                  |
+| **Score V2 sur 100**      |          |          | **70**   | **76** |                                                                  |
+
+**Analyse de sensibilité :** avec les priorités de la V1 (fiabilité, exploitation simple), RabbitMQ l’emporte nettement.
+Avec celles de la V2 (recommandations fondées sur le parcours de navigation : gros volumes à rejouer), Kafka passe devant.
+La recommandation « RabbitMQ en V1, Kafka en V2 » découle directement de la matrice.
+
 ## Recommandation pour Collector.shop
 
 **RabbitMQ pour la V1.** Le volume d'une start-up de vente entre particuliers reste modeste, l'équipe est réduite, et
