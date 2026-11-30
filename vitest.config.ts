@@ -27,7 +27,8 @@ export default defineConfig({
       include: ['{packages,services}/*/src/**/*.ts'],
       // Points d'entrée (démarrage du serveur) : couverts par les tests de bout en bout
       exclude: ['**/src/main.ts'],
-      reporter: ['text', 'html', 'json-summary', 'json'],
+      // cobertura : rapport de couverture affiché dans les merge requests GitLab
+      reporter: ['text', 'html', 'json-summary', 'json', 'cobertura'],
       reportOnFailure: true,
       thresholds: {
         lines: 80,

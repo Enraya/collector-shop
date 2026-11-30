@@ -1,0 +1,179 @@
+# Pipeline GitLab CI : équivalent du pipeline GitHub Actions (.github/workflows/), pour comparaison.
+# Même outillage, mêmes contrôles ; les différences tiennent à la plateforme (runners, Docker-in-Docker,
+# templates de sécurité intégrés, registre d'images intégré).
+
+stages:
+  - quality
+  - test
+  - e2e
+  - publish
+
+# Un pipeline par push de branche (pas de doublon avec les pipelines de merge request)
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH
+
+default:
+  image: node:26-alpine
+  interruptible: true
+
+variables:
+  npm_config_cache: $CI_PROJECT_DIR/.npm
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+
+# Cache npm partagé entre les jobs, invalidé quand le lockfile change
+.npm:
+  cache:
+    key:
+      files: [package-lock.json]
+    paths: [.npm/]
+  before_script:
+    - npm ci --ignore-scripts
+
+# Docker-in-Docker : un démon Docker dédié au job (tests d'intégration, images, bout en bout)
+.dind:
+  services:
+    - name: docker:29-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ''
+    # Testcontainers : les ports des conteneurs sont publiés sur l'hôte « docker », pas sur localhost
+    TESTCONTAINERS_HOST_OVERRIDE: docker
+    TESTCONTAINERS_RYUK_DISABLED: 'true'
+
+# Modèles de sécurité fournis par GitLab (disponibles dans l'offre gratuite)
+include:
+  - template: Jobs/SAST.gitlab-ci.yml
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+# --- Qualité ---
+
+quality:
+  stage: quality
+  extends: .npm
+  script:
+    - npm run lint
+    - npm run format:check
+    - npm run typecheck
+    - npm run build
+
+gitflow:
+  stage: quality
+  needs: []
+  script:
+    - node scripts/check-branch.mjs "$CI_COMMIT_BRANCH"
+
+commitlint:
+  stage: quality
+  extends: .npm
+  variables:
+    GIT_DEPTH: 0
+  rules:
+    - if: $CI_COMMIT_BRANCH != "main" && $CI_COMMIT_BRANCH != "develop"
+  before_script:
+    - apk add --no-cache git
+    - npm ci --ignore-scripts
+  script:
+    - git fetch origin develop
+    - npx commitlint --from origin/develop --to HEAD --verbose
+
+k8s-manifests:
+  stage: quality
+  image: docker:29-cli
+  extends: .dind
+  needs: []
+  script:
+    # En Docker-in-Docker, le dossier du job n'est pas visible du démon : on passe par l'entrée standard
+    - tar -c k8s gateway | docker run --rm -i --entrypoint sh registry.k8s.io/kustomize/kustomize:v5.7.1
+      -c 'mkdir /repo && cd /repo && tar -x && kustomize build --load-restrictor LoadRestrictionsNone k8s' > manifests.yaml
+    - docker run --rm -i ghcr.io/yannh/kubeconform:v0.7.0 -strict -summary -kubernetes-version 1.34.0 < manifests.yaml
+
+# --- Tests et sécurité ---
+
+tests:
+  stage: test
+  extends: [.npm, .dind]
+  script:
+    - npx vitest run --coverage --reporter=default --reporter=junit --outputFile.junit=junit.xml
+  # Pourcentage affiché dans la merge request et sur le badge du projet
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths: [coverage/]
+    reports:
+      junit: junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+
+npm-audit:
+  stage: test
+  extends: .npm
+  script:
+    - npm audit --omit=dev --audit-level=high
+
+trivy-config:
+  stage: test
+  image:
+    name: $TRIVY_IMAGE
+    entrypoint: ['']
+  needs: []
+  script:
+    - trivy config --exit-code 1 --severity HIGH,CRITICAL .
+
+trivy-images:
+  stage: test
+  image: docker:29-cli
+  extends: .dind
+  needs: []
+  parallel:
+    matrix:
+      - SERVICE: [catalog, notification, fraud]
+  script:
+    - docker build --build-arg SERVICE=$SERVICE -t scan/$SERVICE .
+    - >
+      docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE"
+      image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed scan/$SERVICE
+
+# --- Bout en bout ---
+
+e2e:
+  stage: e2e
+  image: docker:29-cli
+  extends: .dind
+  parallel:
+    matrix:
+      - BROKER: [rabbitmq, kafka]
+  script:
+    - docker compose --env-file compose/$BROKER.env up -d --build --wait --wait-timeout 300
+    # Le scénario tourne dans un conteneur Node branché sur le réseau de la pile
+    - >
+      docker run --rm -i --network collector-shop_default -e E2E_BASE_URL=http://gateway:8080
+      node:26-alpine node --input-type=module - < scripts/e2e.mjs
+  after_script:
+    - docker compose --env-file compose/$BROKER.env logs --no-color > compose.log 2>&1 || true
+  artifacts:
+    when: on_failure
+    paths: [compose.log]
+
+# --- Publication (main uniquement) ---
+
+publish:
+  stage: publish
+  image: docker:29-cli
+  extends: .dind
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  parallel:
+    matrix:
+      - SERVICE: [catalog, notification, fraud]
+  script:
+    # Registre intégré : identifiants fournis automatiquement par GitLab, rien à configurer
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" -u "$CI_REGISTRY_USER" --password-stdin
+    - docker build --build-arg SERVICE=$SERVICE -t "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA" .
+    - >
+      docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE"
+      image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/$SERVICE:$CI_COMMIT_SHORT_SHA"
