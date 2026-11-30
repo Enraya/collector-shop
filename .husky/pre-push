@@ -1,0 +1,1 @@
+node scripts/check-branch.mjs "$(git rev-parse --abbrev-ref HEAD)"

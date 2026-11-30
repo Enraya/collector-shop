@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // En développement, les imports entre workspaces pointent vers les sources TypeScript
+    "customConditions": ["development"]
+  },
+  "include": ["packages/*/src", "packages/*/tests", "services/*/src", "services/*/tests", "*.ts"]
+}

@@ -1,0 +1,34 @@
+name: PR
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+    branches: [main, develop]
+
+permissions:
+  contents: read # nécessaire au checkout sur un dépôt privé
+  pull-requests: read
+
+jobs:
+  title:
+    name: Titre de PR conventionnel
+    runs-on: ubuntu-latest
+    steps:
+      # Le titre devient le message du commit en cas de squash merge
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  gitflow:
+    name: Règles Gitflow
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      # Noms de branche passés par variables d'environnement (évite l'injection de commandes)
+      - env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/check-branch.mjs "$HEAD_REF" "$BASE_REF"

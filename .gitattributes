@@ -1,0 +1,2 @@
+# Fins de ligne LF partout (évite les faux diffs Windows / Linux et les erreurs Prettier)
+* text=auto eol=lf
