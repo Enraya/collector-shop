@@ -1,0 +1,58 @@
+# Zéro confiance dans le cluster : tout trafic entrant est refusé, sauf ce qui est explicitement autorisé
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# La passerelle accepte le trafic venant de l'extérieur
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-gateway-from-anywhere
+spec:
+  podSelector:
+    matchLabels:
+      collector-shop/tier: edge
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8080
+---
+# Les services ne sont joignables que depuis la passerelle
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-backend-from-gateway
+spec:
+  podSelector:
+    matchLabels:
+      collector-shop/tier: backend
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              collector-shop/tier: edge
+      ports:
+        - port: 3000
+---
+# Le broker n'est joignable que depuis les services
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-broker-from-backend
+spec:
+  podSelector:
+    matchLabels:
+      collector-shop/tier: broker
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              collector-shop/tier: backend
+      ports:
+        - port: 5672
