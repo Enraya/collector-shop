@@ -1,8 +1,8 @@
 export type { EventBus, EventHandler } from './event-bus.js';
 export { EVENT_TYPES, InvalidEventError, parseEvent } from './events.js';
 export type { ArticlePriceChanged, DomainEvent, EventOf, EventType } from './events.js';
-export { brokerConfigFromEnv, createEventBus } from './factory.js';
-export type { BrokerConfig, BrokerKind } from './factory.js';
+export { brokerConfigFromEnv, createEventBus, withRetry } from './factory.js';
+export type { BrokerConfig, BrokerKind, RetryOptions } from './factory.js';
 export { InMemoryEventBus } from './in-memory.js';
 export { KafkaEventBus, kafkaTopic } from './kafka.js';
 export { silentLogger } from './logger.js';

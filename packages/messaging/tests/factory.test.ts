@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { brokerConfigFromEnv, createEventBus, InMemoryEventBus } from '../src/index.js';
+import { brokerConfigFromEnv, createEventBus, InMemoryEventBus, withRetry } from '../src/index.js';
 
 describe('brokerConfigFromEnv', () => {
   it('utilise le bus en mémoire par défaut', () => {
@@ -34,5 +34,35 @@ describe('createEventBus', () => {
     const bus = await createEventBus({ kind: 'memory' });
     expect(bus).toBeInstanceOf(InMemoryEventBus);
     await bus.close();
+  });
+});
+
+describe('withRetry', () => {
+  const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+  it('réessaie jusqu’au succès', async () => {
+    const operation = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+      .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+      .mockResolvedValue('connecté');
+
+    await expect(withRetry(operation, logger, { attempts: 5, delayMs: 1 })).resolves.toBe(
+      'connecté',
+    );
+    expect(operation).toHaveBeenCalledTimes(3);
+    expect(logger.warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('abandonne après le nombre maximal de tentatives', async () => {
+    const operation = vi.fn<() => Promise<string>>().mockRejectedValue(new Error('indisponible'));
+    await expect(withRetry(operation, logger, { attempts: 3, delayMs: 1 })).rejects.toThrow(
+      'indisponible',
+    );
+    expect(operation).toHaveBeenCalledTimes(3);
+  });
+
+  it('utilise les valeurs par défaut', async () => {
+    await expect(withRetry(() => Promise.resolve(1), logger)).resolves.toBe(1);
   });
 });
