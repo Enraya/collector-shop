@@ -89,3 +89,14 @@ Invoke-RestMethod http://localhost:8080/api/fraud/alerts -Headers @{ 'x-role' = 
 - `services/` : microservices
 - `gateway/` : configuration Nginx
 - Gitflow et Conventional Commits : voir `CONTRIBUTING.md`
+
+## Documentation
+
+| Document                                               | Contenu                                                                |
+| ------------------------------------------------------ | ---------------------------------------------------------------------- |
+| [Architecture](docs/architecture.md)                   | Architecture physique cible, tranche implémentée, choix techniques     |
+| [DevSecOps et tests](docs/devsecops.md)                | Cycle de vie, place des tests dans le pipeline, problèmes détectés     |
+| [Comparaison CI/CD](docs/comparaison-ci-cd.md)         | GitHub Actions et GitLab CI : mesures, forces, limites, recommandation |
+| [Comparaison des brokers](docs/comparaison-brokers.md) | RabbitMQ et Kafka : modèles, démonstration, recommandation             |
+| [Kubernetes](docs/kubernetes.md)                       | Composants de l'orchestrateur, déploiement, sécurité                   |
+| [Soutenance](docs/soutenance.md)                       | Déroulé minuté, préparation, scripts des deux démos, questions         |
