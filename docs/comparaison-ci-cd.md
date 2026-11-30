@@ -63,5 +63,22 @@ Le même pipeline a été implémenté sur les deux plateformes, avec les mêmes
 GitHub Actions reste un excellent choix si le projet vise une communauté open source ou a besoin de l'écosystème de la
 Marketplace. Pour un projet public, son quota illimité est un vrai avantage.
 
+## 5. Matrice de choix pondérée
+
+Notes de 1 (faible) à 5 (fort). Les poids traduisent les priorités de Collector.shop : sécurité de premier plan,
+équipe réduite, données personnelles. Score = somme des (poids × note) / 5.
+
+| Critère                           | Poids | GitHub Actions | GitLab CI | Justification                                                         |
+| --------------------------------- | ----- | -------------- | --------- | --------------------------------------------------------------------- |
+| Sécurité intégrée                 | 25    | 3              | 5         | GitLab : SAST et secrets en deux lignes ; GitHub : outils à assembler |
+| Simplicité pour une petite équipe | 15    | 3              | 5         | Tout-en-un (registre, rapports, sécurité) contre briques séparées     |
+| Souveraineté, auto-hébergement    | 15    | 2              | 5         | GitLab installable chez un hébergeur français                         |
+| Performance mesurée               | 10    | 5              | 3         | Jobs Docker environ deux fois plus lents en Docker-in-Docker          |
+| Coût de l’offre gratuite          | 10    | 5              | 2         | Illimité en public contre 400 minutes par mois                        |
+| Écosystème                        | 10    | 5              | 3         | Marketplace très riche                                                |
+| Mise en place                     | 10    | 4              | 3         | Vérification d’identité et adaptations Docker-in-Docker côté GitLab   |
+| Compétences de l’équipe           | 5     | 4              | 4         | Neutre                                                                |
+| **Score sur 100**                 |       | **72**         | **81**    |                                                                       |
+
 Sources des quotas : [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
 [GitLab compute minutes](https://docs.gitlab.com/ci/pipelines/compute_minutes/).
