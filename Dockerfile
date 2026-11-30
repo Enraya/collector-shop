@@ -23,7 +23,12 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/messaging/package.json packages/messaging/
 COPY services/${SERVICE}/package.json services/${SERVICE}/
-RUN npm ci --omit=dev --ignore-scripts -w @collector/${SERVICE}-service && npm cache clean --force
+# Après l'installation, npm et Corepack sont supprimés : inutiles à l'exécution, ils embarquent
+# leurs propres dépendances (et leurs vulnérabilités). Moins de logiciel = moins de surface d'attaque.
+RUN npm ci --omit=dev --ignore-scripts -w @collector/${SERVICE}-service \
+  && npm cache clean --force \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+     /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /root/.npm
 COPY --from=build /app/packages/messaging/dist packages/messaging/dist
 COPY --from=build /app/services/${SERVICE}/dist services/${SERVICE}/dist
 # Utilisateur non privilégié fourni par l'image Node

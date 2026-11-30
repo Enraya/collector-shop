@@ -48,7 +48,7 @@ jobs:
       - run: npm run test:coverage
       - name: Commentaire de couverture sur la PR
         if: always() && github.event_name == 'pull_request'
-        uses: davelosert/vitest-coverage-report-action@v2
+        uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
       - name: Rapport HTML en artefact
         if: always()
         uses: actions/upload-artifact@v7
@@ -75,3 +75,27 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: npx commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
+  e2e:
+    name: Tests de bout en bout (${{ matrix.broker }})
+    needs: [quality, test]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        broker: [rabbitmq, kafka]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Démarre la pile (passerelle, services, broker)
+        run: docker compose --env-file compose/${{ matrix.broker }}.env up -d --build --wait --wait-timeout 300
+      - name: Rejoue le scénario à travers la passerelle
+        run: node scripts/e2e.mjs
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: docker compose --env-file compose/${{ matrix.broker }}.env logs --no-color
+      - name: Arrête la pile
+        if: always()
+        run: docker compose --profile rabbitmq --profile kafka down -v

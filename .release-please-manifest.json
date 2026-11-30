@@ -1,0 +1,6 @@
+{
+  "packages/messaging": "0.0.0",
+  "services/catalog": "0.0.0",
+  "services/notification": "0.0.0",
+  "services/fraud": "0.0.0"
+}
