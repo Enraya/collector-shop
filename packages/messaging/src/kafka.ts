@@ -134,8 +134,17 @@ async function ensureTopics(brokers: string[], clientId: string): Promise<void> 
     const existing = new Set(await admin.listTopics());
     const missing = EVENT_TYPES.map(kafkaTopic).filter((topic) => !existing.has(topic));
     if (missing.length > 0) {
-      // 3 partitions : jusqu'à 3 instances d'un même service peuvent consommer en parallèle
-      await admin.createTopics({ topics: missing, partitions: 3, replicas: 1 });
+      try {
+        // 3 partitions : jusqu'à 3 instances d'un même service peuvent consommer en parallèle
+        await admin.createTopics({ topics: missing, partitions: 3, replicas: 1 });
+      } catch (error) {
+        // Plusieurs services démarrent en même temps et créent le même topic : si un autre
+        // l'a créé entre-temps, ce n'est pas une erreur (création idempotente)
+        const now = new Set(await admin.listTopics());
+        if (!missing.every((topic) => now.has(topic))) {
+          throw error;
+        }
+      }
     }
   } finally {
     await admin.close();

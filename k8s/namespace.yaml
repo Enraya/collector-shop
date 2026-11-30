@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: collector-shop
+  labels:
+    # Pod Security Standards : refuse tout pod qui ne respecte pas le profil « restricted »
+    pod-security.kubernetes.io/enforce: restricted

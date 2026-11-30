@@ -1,0 +1,22 @@
+# Déploiement : kubectl kustomize --load-restrictor LoadRestrictionsNone k8s | kubectl apply -f -
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: collector-shop
+resources:
+  - namespace.yaml
+  - rabbitmq.yaml
+  - catalog.yaml
+  - notification.yaml
+  - fraud.yaml
+  - gateway.yaml
+  - network-policies.yaml
+configMapGenerator:
+  # Même configuration Nginx que docker compose (source unique : gateway/nginx.conf)
+  - name: gateway-config
+    files:
+      - nginx.conf=../gateway/nginx.conf
+secretGenerator:
+  # Valeur de développement : en production, le secret vient d'un coffre (Vault, Sealed Secrets...)
+  - name: rabbitmq
+    literals:
+      - password=collector-dev

@@ -7,6 +7,10 @@ x-service: &service
   build:
     context: .
   restart: unless-stopped
+  # Durcissement : système de fichiers en lecture seule, aucune capacité Linux, pas d'élévation de privilèges
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
   environment: &service-env
     EVENT_BROKER: ${EVENT_BROKER:-rabbitmq}
     RABBITMQ_URL: amqp://collector:${RABBITMQ_PASSWORD:-collector-dev}@rabbitmq:5672
@@ -26,6 +30,10 @@ x-service: &service
 services:
   gateway:
     image: nginxinc/nginx-unprivileged:1.29-alpine
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    tmpfs: [/tmp]
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
     ports:

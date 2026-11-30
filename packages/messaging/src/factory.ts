@@ -49,13 +49,49 @@ export function brokerConfigFromEnv(
 export async function createEventBus(
   config: BrokerConfig,
   logger: Logger = silentLogger,
+  retry: RetryOptions = {},
 ): Promise<EventBus> {
   switch (config.kind) {
     case 'memory':
       return new InMemoryEventBus();
     case 'rabbitmq':
-      return RabbitMqEventBus.connect(config.url, logger);
+      return withRetry(() => RabbitMqEventBus.connect(config.url, logger), logger, retry);
     case 'kafka':
-      return KafkaEventBus.connect(config.brokers, config.clientId, logger);
+      return withRetry(
+        () => KafkaEventBus.connect(config.brokers, config.clientId, logger),
+        logger,
+        retry,
+      );
+  }
+}
+
+export interface RetryOptions {
+  readonly attempts?: number;
+  readonly delayMs?: number;
+}
+
+/**
+ * Relance une opération en échec avec un délai croissant. En microservices, l'ordre de démarrage
+ * n'est jamais garanti : un service doit attendre son broker plutôt que s'arrêter.
+ */
+export async function withRetry<T>(
+  operation: () => Promise<T>,
+  logger: Logger,
+  { attempts = 10, delayMs = 1000 }: RetryOptions = {},
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt >= attempts) {
+        throw error;
+      }
+      const wait = delayMs * attempt;
+      logger.warn(
+        { err: error, attempt, nextRetryMs: wait },
+        'Broker indisponible, nouvelle tentative',
+      );
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
   }
 }
