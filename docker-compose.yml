@@ -1,0 +1,127 @@
+# Collector.shop en local. Le broker se choisit avec un fichier d'environnement :
+#   docker compose --env-file compose/rabbitmq.env up -d --build --wait
+#   docker compose --env-file compose/kafka.env up -d --build --wait
+name: collector-shop
+
+x-service: &service
+  build:
+    context: .
+  restart: unless-stopped
+  environment: &service-env
+    EVENT_BROKER: ${EVENT_BROKER:-rabbitmq}
+    RABBITMQ_URL: amqp://collector:${RABBITMQ_PASSWORD:-collector-dev}@rabbitmq:5672
+    KAFKA_BROKERS: kafka:9092
+    LOG_LEVEL: info
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+      required: false
+    kafka:
+      condition: service_healthy
+      required: false
+  # Les services ne sont pas exposés : seul le reverse proxy est accessible
+  expose:
+    - '3000'
+
+services:
+  gateway:
+    image: nginxinc/nginx-unprivileged:1.29-alpine
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - '8080:8080'
+    depends_on:
+      catalog:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+      fraud:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:8080/health']
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  catalog:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: catalog
+    image: collector-shop/catalog:local
+
+  notification:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: notification
+    image: collector-shop/notification:local
+
+  fraud:
+    <<: *service
+    build:
+      context: .
+      args:
+        SERVICE: fraud
+    image: collector-shop/fraud:local
+    environment:
+      <<: *service-env
+      FRAUD_MAX_INCREASE: '0.5'
+      FRAUD_MAX_DROP: '0.9'
+
+  # --- Profil rabbitmq ---
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    profiles: [rabbitmq]
+    environment:
+      RABBITMQ_DEFAULT_USER: collector
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-collector-dev}
+    ports:
+      # Console d'administration : http://localhost:15672 (pour la démo)
+      - '15672:15672'
+    healthcheck:
+      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # --- Profil kafka ---
+  kafka:
+    image: apache/kafka:4.1.0
+    profiles: [kafka]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1',
+        ]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.4.2
+    profiles: [kafka]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: collector
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports:
+      # Interface de consultation des topics : http://localhost:8081 (pour la démo)
+      - '8081:8080'
+    depends_on:
+      kafka:
+        condition: service_healthy
