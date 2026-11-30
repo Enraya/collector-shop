@@ -42,6 +42,8 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
+    "@testcontainers/kafka": "^12.2.2",
+    "@testcontainers/rabbitmq": "^12.2.2",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "commitizen": "^4.3.2",
@@ -52,6 +54,7 @@
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.1",
+    "testcontainers": "^12.2.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.1.2"

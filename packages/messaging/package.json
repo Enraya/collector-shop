@@ -16,5 +16,9 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "@platformatic/kafka": "^2.20.0",
+    "amqplib": "^2.4.3"
   }
 }

@@ -1,4 +1,10 @@
 export type { EventBus, EventHandler } from './event-bus.js';
 export { EVENT_TYPES, InvalidEventError, parseEvent } from './events.js';
 export type { ArticlePriceChanged, DomainEvent, EventOf, EventType } from './events.js';
+export { brokerConfigFromEnv, createEventBus } from './factory.js';
+export type { BrokerConfig, BrokerKind } from './factory.js';
 export { InMemoryEventBus } from './in-memory.js';
+export { KafkaEventBus, kafkaTopic } from './kafka.js';
+export { silentLogger } from './logger.js';
+export type { Logger } from './logger.js';
+export { RABBITMQ_DEAD_LETTER_EXCHANGE, RABBITMQ_EXCHANGE, RabbitMqEventBus } from './rabbitmq.js';
