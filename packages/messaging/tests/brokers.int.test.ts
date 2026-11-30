@@ -46,9 +46,10 @@ async function startRabbitMq(): Promise<BrokerHarness> {
 }
 
 async function startKafka(): Promise<BrokerHarness> {
-  const container: StartedTestContainer = await new KafkaContainer('confluentinc/cp-kafka:7.9.0')
-    .withKraft()
-    .start();
+  // Image 8.x : mode KRaft (sans ZooKeeper) activé automatiquement par le module
+  const container: StartedTestContainer = await new KafkaContainer(
+    'confluentinc/cp-kafka:8.0.0',
+  ).start();
   const brokers = [`${container.getHost()}:${String(container.getMappedPort(9093))}`];
   const bus = await KafkaEventBus.connect(brokers, 'tests');
   const producer = new Producer({
