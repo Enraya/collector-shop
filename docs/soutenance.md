@@ -24,7 +24,8 @@ attributs de qualité, métiers, politique de sécurité, retour d'expérience.
 
 1. Docker Desktop lancé, images déjà construites : `npm.cmd run demo:rabbitmq` puis `npm.cmd run e2e` une fois.
 2. **Avant de commencer la présentation**, préparer les pipelines qui tourneront pendant la démo :
-   - une branche `feature/demo-rouge` dont un test est commenté (couverture sous 80 %), poussée sur GitHub et GitLab ;
+   - une branche `feature/demo-rouge` qui introduit une régression dans la règle anti-fraude, poussée sur GitHub et
+     GitLab (procédure détaillée dans [modop-demos.md](modop-demos.md)) ;
    - une pull request GitHub ouverte depuis cette branche.
      Les pipelines durent 3 à 5 minutes : lancés au début de la soutenance, ils seront terminés à la démo.
 3. Onglets ouverts dans le navigateur :
@@ -40,7 +41,8 @@ attributs de qualité, métiers, politique de sécurité, retour d'expérience.
 1. **Le même pipeline sur les deux plateformes** (1 min) : montrer `.github/workflows/ci.yml` puis `.gitlab-ci.yml`.
    Message : mêmes contrôles, organisation différente (plusieurs workflows contre un fichier à étapes).
 2. **Pipeline rouge sur GitHub** (1 min 30) : la pull request de `feature/demo-rouge`.
-   - Le job « Tests et couverture » échoue, le commentaire de couverture montre la baisse.
+   - Le job « Tests et couverture » échoue : le test « détecte un prix d'appât » repère la régression.
+   - Les tests de bout en bout ne sont même pas lancés : le pipeline échoue vite.
    - Le bouton de fusion est bloqué : la protection de branche exige les 15 contrôles.
    - L'onglet Security montre l'analyse CodeQL.
 3. **Pipeline sur GitLab** (1 min 30) : le même commit.
